@@ -456,6 +456,7 @@ export async function projectContribute(
         contribution: wire   // SAME envelope as the local record — identical id+signature
       });
       let acked = 0;       // peer confirmed the write
+      let unmapped = 0;    // bd-y9ok: stored, but not renderable by this peer's pack
       let unconfirmed = 0; // sent, but no ack (timeout / unreachable) — write may still have landed
       let rejected = 0;    // peer explicitly rejected the write
       for (const peer of peers) {
@@ -470,7 +471,11 @@ export async function projectContribute(
           if (result && result.success === false) {
             rejected++;
           } else if (result) {
-            acked++;
+            if (result.response?.acceptance?.renderable === 'no') {
+              unmapped++;
+            } else {
+              acked++;
+            }
           } else {
             // null: no ack (timeout or peer unreachable). The write may have landed —
             // do NOT claim a confirmed sync.
@@ -483,6 +488,9 @@ export async function projectContribute(
       }
       if (acked > 0) {
         console.log(`  ↗ Synced to ${acked} peer${acked > 1 ? 's' : ''}`);
+      }
+      if (unmapped > 0) {
+        console.log(`  ⚠ Stored but not renderable by ${unmapped} peer${unmapped > 1 ? 's' : ''} (unmapped entryType '${entryType}')`);
       }
       if (unconfirmed > 0) {
         console.log(`  ↗ Sent to ${unconfirmed} peer${unconfirmed > 1 ? 's' : ''} — ack unconfirmed (in-flight; the write may have landed, re-query to confirm)`);
@@ -791,6 +799,9 @@ export async function projectSendContribution(
       process.exit(1);
     }
     console.log(`✓ Contribution sent to peer '${peerId}'`);
+    if (result.response?.acceptance?.renderable === 'no') {
+      console.log(`  ⚠ Stored but not renderable by peer '${peerId}'s pack (unmapped entryType '${entryType}')`);
+    }
   } catch (err) {
     console.error('Error sending contribution:', err);
     process.exit(1);

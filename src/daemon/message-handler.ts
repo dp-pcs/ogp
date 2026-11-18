@@ -626,13 +626,40 @@ function formatNotification(message: FederationMessage, displayName: string): st
 }
 
 /**
+ * bd-y9ok: a consumer-owned intent handler may optionally report whether it
+ * considers the message's payload renderable, by printing one stdout line of
+ * the form `OGP_ACCEPTANCE={"renderable":"no","reason":"..."}`. Advisory only
+ * — malformed/missing output is not an error, it just means no verdict.
+ */
+export interface AcceptanceVerdict {
+  renderable: 'yes' | 'no' | 'unknown';
+  reason?: string;
+}
+
+function parseAcceptanceVerdict(stdout: string): AcceptanceVerdict | undefined {
+  for (const line of stdout.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('OGP_ACCEPTANCE=')) continue;
+    try {
+      const parsed = JSON.parse(trimmed.slice('OGP_ACCEPTANCE='.length));
+      if (parsed && (parsed.renderable === 'yes' || parsed.renderable === 'no' || parsed.renderable === 'unknown')) {
+        return typeof parsed.reason === 'string' ? { renderable: parsed.renderable, reason: parsed.reason } : { renderable: parsed.renderable };
+      }
+    } catch {
+      // malformed — no verdict, not an error
+    }
+  }
+  return undefined;
+}
+
+/**
  * Execute an intent handler script with the message data
  */
 async function executeIntentHandler(
   handlerPath: string,
   message: FederationMessage,
   peerDisplayName: string
-): Promise<{ success: boolean; error?: string; output?: string }> {
+): Promise<{ success: boolean; error?: string; output?: string; acceptance?: AcceptanceVerdict }> {
   return new Promise((resolve) => {
     // Check if handler script exists
     if (!fs.existsSync(handlerPath)) {
@@ -673,7 +700,9 @@ async function executeIntentHandler(
 
     child.on('close', (code) => {
       if (code === 0) {
-        resolve({ success: true, output: stdout.trim() });
+        const trimmed = stdout.trim();
+        const acceptance = parseAcceptanceVerdict(trimmed);
+        resolve({ success: true, output: trimmed, ...(acceptance ? { acceptance } : {}) });
       } else {
         resolve({
           success: false,
@@ -941,6 +970,26 @@ async function handleProjectContribute(
       }
     });
 
+    // bd-y9ok: project.contribute bypasses the generic step-6 intent-handler
+    // dispatch, so run it explicitly here if a consumer registered one for
+    // this intent. Advisory/best-effort — never blocks or fails the (already
+    // stored) contribution. 'unknown' is the default for every peer that
+    // hasn't registered a handler, i.e. today's behavior unchanged.
+    let renderable: AcceptanceVerdict['renderable'] = 'unknown';
+    let reason: string | undefined;
+    const contributeIntent = getIntent(message.intent);
+    if (contributeIntent?.handler) {
+      try {
+        const handlerResult = await executeIntentHandler(contributeIntent.handler, message, displayName);
+        if (handlerResult.acceptance) {
+          renderable = handlerResult.acceptance.renderable;
+          reason = handlerResult.acceptance.reason;
+        }
+      } catch (error) {
+        console.error(`[OGP] Acceptance hook execution failed for project.contribute: ${error}`);
+      }
+    }
+
     return {
       success: true,
       nonce: message.nonce,
@@ -950,7 +999,8 @@ async function handleProjectContribute(
         entryType: signedEntryType,
         topic: signedEntryType,
         contributionId,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        acceptance: { stored: true, renderable, ...(reason ? { reason } : {}) }
       }
     };
   } else {

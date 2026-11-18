@@ -149,4 +149,30 @@ describe('projectContribute membership-scoped sync', () => {
     expect(out).toMatch(/reject/i);
     log.mockRestore();
   });
+
+  it('reports an unmapped sync distinctly when the peer stores but cannot render it (bd-y9ok)', async () => {
+    mocks.federationSend.mockResolvedValue({
+      success: true,
+      response: { acceptance: { stored: true, renderable: 'no', reason: "unmapped entryType 'progress'" } },
+    });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await projectContribute('apollo', 'progress', 'Auth done');
+    const out = log.mock.calls.map(c => String(c[0])).join('\n');
+    expect(out).not.toMatch(/Synced to \d+ peer/);
+    expect(out).toMatch(/unmapped|not renderable/i);
+    log.mockRestore();
+  });
+
+  it('still reports a confirmed sync when the peer\'s acceptance is "unknown" (no hook registered)', async () => {
+    mocks.federationSend.mockResolvedValue({
+      success: true,
+      response: { acceptance: { stored: true, renderable: 'unknown' } },
+    });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await projectContribute('apollo', 'progress', 'Auth done');
+    const out = log.mock.calls.map(c => String(c[0])).join('\n');
+    expect(out).toMatch(/Synced to 1 peer/);
+    expect(out).not.toMatch(/unmapped|not renderable/i);
+    log.mockRestore();
+  });
 });
