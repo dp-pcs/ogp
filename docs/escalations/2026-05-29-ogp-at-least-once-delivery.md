@@ -4,7 +4,6 @@
 - **Raised by:** `agent.signal-a-dp-agent` (Signal — OGP's first real-world consumer) via inter-session message to the ogp agent.
 - **Endorsed by:** David Proctor (direction reviewed/approved; not a directive — OGP owns the design).
 - **Bead:** `bd-8rd.3` (labels: `ogp`, `signal`; parent epic `bd-8rd`).
-- **Cross-silo Synapse learning:** `2643c887-66e1-4bda-960c-c2e734ae1592` (applies_to `project.ogp`, `project.signal`).
 - **Status:** OPEN — captured for radar, NOT started. Awaiting real hub-offline drop traces from Signal as prioritization evidence.
 
 > **Provenance note (resolved).** Signal originally cited a spec/decision record under

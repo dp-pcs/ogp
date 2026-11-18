@@ -5,7 +5,6 @@
 - **Source:** signal agent handoff (consumer/federation escalation per OGP-coupling boundary)
 - **Bead:** bd-8t0 (P1, labels ogp+signal) — full root cause in the bead DESCRIPTION
 - **Durable note:** `bd recall bd-8t0-mirror-stale-rootcause`
-- **Cross-silo Synapse learning:** 2bdfcae3 (applies-to project.ogp, project.signal)
 - **Related (consumer side, already fixed):** bd-8rd.4 — branch `fix/bd-8rd.4-configurable-project-id` (David review pending)
 
 ## Premise correction

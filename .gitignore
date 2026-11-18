@@ -58,10 +58,7 @@ patent-disclosures/
 .superpowers/
 .tmp/
 
-# Synapse org-memory instructions — leak internal infra (tailnet host, team IDs).
-# Keep local only.
 SOUL.md
-scripts/synapse.sh
 
 # LaTeX build artifacts
 paper/*.aux
